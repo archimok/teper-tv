@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Игра в телевизор</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+    <style>
+      body { font-family: 'Inter', system-ui, Arial, sans-serif; margin: 0; background: #0b0b10; color: #fff; }
+      .container { max-width: 900px; margin: 0 auto; padding: 24px; }
+      .grid { display: grid; grid-template-columns: 1fr; gap: 16px; }
+      .card { background: #16161d; border: 1px solid #2a2a35; border-radius: 12px; padding: 16px; }
+      .title { font-size: 24px; margin: 0 0 8px; }
+      .subtitle { color: #9aa0a6; margin: 0 0 16px; }
+      .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+      button { background: #2d6cdf; color: white; border: none; padding: 10px 14px; border-radius: 10px; cursor: pointer; }
+      button.secondary { background: #2a2f3a; }
+      .pill { background: #222531; color: #cbd5e1; padding: 6px 10px; border-radius: 999px; font-variant-numeric: tabular-nums; }
+      .scene { font-size: 48px; text-align: center; margin: 16px 0; }
+      .likes { font-size: 32px; text-align: center; margin: 8px 0; }
+      .footer { color: #7a7f87; font-size: 12px; margin-top: 24px; text-align: center; }
+    </style>
+    <script src="/socket.io/socket.io.js"></script>
+  </head>
+  <body>
+    <div class="container">
+      <div class="grid">
+        <div class="card">
+          <h1 class="title">Экран спектакля</h1>
+          <p class="subtitle">Это общий экран. Для персонального окна перейдите на /landing.html</p>
+          <div class="row" style="justify-content: space-between;">
+            <span class="pill" id="roundPill">Раунд: 1</span>
+            <span class="pill" id="sceneInfoPill">Сцена 1</span>
+          </div>
+          <div class="scene" id="scene">Сцена 1</div>
+          <div class="likes" id="likes">Лайки: 0</div>
+          <div class="row">
+            <button id="likeBtn">👍 Лайк</button>
+            <button id="nextSceneBtn" class="secondary">Переключить сцену</button>
+          </div>
+          <div class="footer">Это прототип окна зрителя</div>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      const socket = io();
+      const sceneEl = document.getElementById('scene');
+      const likesEl = document.getElementById('likes');
+      const roundPill = document.getElementById('roundPill');
+      const sceneInfoPill = document.getElementById('sceneInfoPill');
+      const likeBtn = document.getElementById('likeBtn');
+      const nextSceneBtn = document.getElementById('nextSceneBtn');
+
+      nextSceneBtn.addEventListener('click', () => {
+        socket.emit('scene:next');
+      });
+
+      likeBtn.addEventListener('click', () => {
+        socket.emit('like:send');
+      });
+
+      socket.on('state:init', ({ round, sceneNumber, sceneName, likes }) => {
+        roundPill.textContent = `Раунд: ${round}`;
+        sceneInfoPill.textContent = `Сцена ${sceneNumber}: ${sceneName}`;
+        sceneEl.textContent = sceneName;
+        likesEl.textContent = `Лайки: ${likes}`;
+      });
+
+      socket.on('scene:updated', ({ round, sceneNumber, sceneName, likes }) => {
+        roundPill.textContent = `Раунд: ${round}`;
+        sceneInfoPill.textContent = `Сцена ${sceneNumber}: ${sceneName}`;
+        sceneEl.textContent = sceneName;
+        likesEl.textContent = `Лайки: ${likes}`;
+      });
+
+      socket.on('likes:updated', ({ round, sceneNumber, sceneName, likes }) => {
+        likesEl.textContent = `Лайки: ${likes}`;
+      });
+    </script>
+  </body>
+  </html>
+
+

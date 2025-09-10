@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Зритель • Игра в телевизор</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+    <style>
+      body { font-family: 'Inter', system-ui, Arial, sans-serif; margin: 0; background: #0b0b10; color: #fff; }
+      .container { max-width: 900px; margin: 0 auto; padding: 24px; }
+      .card { background: #16161d; border: 1px solid #2a2a35; border-radius: 12px; padding: 16px; }
+      .title { font-size: 24px; margin: 0 0 8px; }
+      .subtitle { color: #9aa0a6; margin: 0 0 16px; }
+      .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+      button { background: #2d6cdf; color: white; border: none; padding: 14px 18px; border-radius: 14px; cursor: pointer; font-size: 18px; }
+      button.secondary { background: #2a2f3a; }
+      .pill { background: #222531; color: #cbd5e1; padding: 6px 10px; border-radius: 999px; font-variant-numeric: tabular-nums; }
+      .scene { font-size: 48px; text-align: center; margin: 16px 0; }
+      .likes { font-size: 32px; text-align: center; margin: 8px 0; }
+      ul { list-style: none; padding: 0; margin: 8px 0 0; }
+      li { padding: 6px 10px; border-radius: 8px; background: #0f1117; border: 1px solid #2a2a35; margin-bottom: 6px; }
+      li.current { background: #1e293b; border-color: #375886; }
+      .progress { height: 16px; background: #0f1117; border: 1px solid #2a2a35; border-radius: 999px; overflow: hidden; }
+      .progress > div { height: 100%; width: 0; background: linear-gradient(90deg, #16a34a, #22c55e); transition: width .2s ease; }
+      @media (max-width: 480px) { .scene { font-size: 36px; } }
+    </style>
+    <script src="/socket.io/socket.io.js"></script>
+  </head>
+  <body>
+    <div class="container">
+      <div class="card">
+        <h1 class="title">Окно зрителя</h1>
+        <p class="subtitle">Ваше персональное окно</p>
+        <div class="row" style="justify-content: space-between;">
+          <span class="pill" id="roundPill">Раунд: 1</span>
+          <span class="pill" id="sceneInfoPill">Сцена 1</span>
+        </div>
+        <div class="scene" id="scene">Сцена 1</div>
+        
+        <div class="row">
+          <button id="likeBtn">👍 Лайк</button>
+          <button id="voteNextBtn" class="secondary">Следующая сцена</button>
+        </div>
+        <div style="margin-top:12px">
+          <div class="subtitle">Прогресс голосования за следующую сцену</div>
+          <div class="progress"><div id="voteProgressBar"></div></div>
+          <div id="voteProgressText" class="subtitle">0% (0/0)</div>
+        </div>
+        <div style="margin-top:12px">
+          <div class="subtitle">Сцены раунда</div>
+          <ul id="roundList"></ul>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      const socket = io();
+      const sceneEl = document.getElementById('scene');
+      
+      const roundPill = document.getElementById('roundPill');
+      const sceneInfoPill = document.getElementById('sceneInfoPill');
+      const likeBtn = document.getElementById('likeBtn');
+      const voteNextBtn = document.getElementById('voteNextBtn');
+      const roundList = document.getElementById('roundList');
+      const voteProgressBar = document.getElementById('voteProgressBar');
+      const voteProgressText = document.getElementById('voteProgressText');
+      // Mark this tab as active viewer
+      socket.emit('viewer:online');
+
+      let hasVoted = false;
+      voteNextBtn.addEventListener('click', () => {
+        if (hasVoted) return;
+        socket.emit('vote:next');
+        hasVoted = true;
+        voteNextBtn.disabled = true;
+        voteNextBtn.textContent = 'Голос учтён';
+      });
+
+      likeBtn.addEventListener('click', () => {
+        socket.emit('like:send');
+      });
+
+      socket.on('state:init', ({ round, sceneNumber, sceneName, likes }) => {
+        roundPill.textContent = `Раунд: ${round}`;
+        sceneInfoPill.textContent = `Сцена ${sceneNumber}: ${sceneName}`;
+        sceneEl.textContent = sceneName;
+      });
+
+      socket.on('scene:updated', ({ round, sceneNumber, sceneName, likes }) => {
+        roundPill.textContent = `Раунд: ${round}`;
+        sceneInfoPill.textContent = `Сцена ${sceneNumber}: ${sceneName}`;
+        sceneEl.textContent = sceneName;
+        // Highlight current in the list
+        Array.from(roundList.children).forEach((li) => {
+          const num = Number(li.getAttribute('data-num'));
+          li.classList.toggle('current', num === sceneNumber);
+        });
+        // Reset vote button for new scene
+        hasVoted = false;
+        voteNextBtn.disabled = false;
+        voteNextBtn.textContent = 'Следующая сцена';
+      });
+
+      
+
+      socket.on('round:scenes', ({ round, scenes }) => {
+        // Render list and mark current
+        roundList.innerHTML = '';
+        scenes.forEach((s) => {
+          const li = document.createElement('li');
+          li.setAttribute('data-num', String(s.number));
+          li.textContent = `Сцена ${s.number}: ${s.name}`;
+          roundList.appendChild(li);
+        });
+      });
+
+      socket.on('vote:progress', ({ percent, count, total }) => {
+        voteProgressBar.style.width = `${percent}%`;
+        voteProgressText.textContent = `${percent}% (${count}/${total})`;
+      });
+    </script>
+  </body>
+  </html>
+
+

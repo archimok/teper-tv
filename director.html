@@ -1,0 +1,235 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Режиссёр • Игра в телевизор</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+    <style>
+      body { font-family: 'Inter', system-ui, Arial, sans-serif; margin: 0; background: #0b0b10; color: #fff; }
+      .container { max-width: 1100px; margin: 0 auto; padding: 24px; }
+      .row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+      .card { background: #16161d; border: 1px solid #2a2a35; border-radius: 12px; padding: 16px; margin-bottom: 16px; }
+      .title { font-size: 24px; margin: 0 0 8px; }
+      .subtitle { color: #9aa0a6; margin: 0 0 12px; }
+      .pill { background: #222531; color: #cbd5e1; padding: 6px 10px; border-radius: 999px; font-variant-numeric: tabular-nums; }
+      button { background: #2d6cdf; color: white; border: none; padding: 12px 16px; border-radius: 12px; cursor: pointer; font-size: 16px; }
+      button.secondary { background: #2a2f3a; }
+      table { width: 100%; border-collapse: collapse; }
+      th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid #2a2a35; }
+      th { color: #9aa0a6; font-weight: 600; }
+      .banner { background: #1f2937; border: 1px solid #334155; padding: 12px; border-radius: 12px; margin-top: 12px; display: none; }
+      .banner.show { display: block; }
+    </style>
+    <script src="/socket.io/socket.io.js"></script>
+  </head>
+  <body>
+    <div class="container">
+      <div class="card">
+        <h1 class="title">Пульт режиссёра</h1>
+        <p class="subtitle">Выберите раунд и сцену, следите за лайками</p>
+        <div class="row">
+          <span class="pill" id="currentRound">Раунд: 1</span>
+          <span class="pill" id="currentScene">Текущая: Сцена 1</span>
+          <span class="pill" id="currentLikes">Лайки: 0</span>
+          <span class="pill" id="viewerCount">Онлайн зрителей: 0</span>
+          <span class="pill" id="voteProgress">Голоса за следующую: 0% (0/0)</span>
+          <button id="advanceScene" class="secondary">Следующая сцена</button>
+          <button id="resetAll" class="secondary" style="background:#b4232a">Сбросить всё</button>
+          <button id="computeRound2">Сформировать Раунд 2 (топ‑3)</button>
+        </div>
+        <div id="thresholdBanner" class="banner">Порог голосов достигнут. Подтвердить переход на следующую сцену?
+          <div class="row" style="margin-top:8px">
+            <button id="confirmAdvance">Переключить сцену</button>
+            <button id="dismissBanner" class="secondary">Отмена</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2 class="title">Раунд 1 — 5 сцен</h2>
+        <table>
+          <thead>
+            <tr><th>Сцена</th><th>Название</th><th>Лайки</th><th>Действия</th></tr>
+          </thead>
+          <tbody id="round1Table"></tbody>
+        </table>
+      </div>
+
+      <div class="card">
+        <h2 class="title">Раунд 2 — топ‑3 из Раунда 1</h2>
+        <p class="subtitle">Появится после формирования</p>
+        <table>
+          <thead>
+            <tr><th>Сцена</th><th>Название</th><th>Лайки</th><th>Действия</th></tr>
+          </thead>
+          <tbody id="round2Table"></tbody>
+        </table>
+      </div>
+
+      <div class="card">
+        <h2 class="title">Раунд 3 — топ‑2 из Раунда 2</h2>
+        <p class="subtitle">Появится после формирования</p>
+        <div class="row" style="margin-bottom:8px">
+          <button id="computeRound3">Сформировать Раунд 3 (топ‑2)</button>
+        </div>
+        <table>
+          <thead>
+            <tr><th>Сцена</th><th>Название</th><th>Лайки</th><th>Действия</th></tr>
+          </thead>
+          <tbody id="round3Table"></tbody>
+        </table>
+      </div>
+
+      <div class="card">
+        <h2 class="title">Финал — победитель из Раунда 3</h2>
+        <div class="row" style="margin-bottom:8px">
+          <button id="computeFinal">Сформировать Финал (топ‑1)</button>
+        </div>
+        <table>
+          <thead>
+            <tr><th>Сцена</th><th>Название</th><th>Лайки</th><th>Действия</th></tr>
+          </thead>
+          <tbody id="finalTable"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <script>
+      const socket = io();
+
+      const currentRound = document.getElementById('currentRound');
+      const currentScene = document.getElementById('currentScene');
+      const currentLikes = document.getElementById('currentLikes');
+      const resetAllBtn = document.getElementById('resetAll');
+      const computeRound2Btn = document.getElementById('computeRound2');
+      const round1Table = document.getElementById('round1Table');
+      const round2Table = document.getElementById('round2Table');
+      const round3Table = document.getElementById('round3Table');
+      const finalTable = document.getElementById('finalTable');
+      const computeRound3Btn = document.getElementById('computeRound3');
+      const computeFinalBtn = document.getElementById('computeFinal');
+      const viewerCount = document.getElementById('viewerCount');
+      const advanceSceneBtn = document.getElementById('advanceScene');
+      const voteProgress = document.getElementById('voteProgress');
+      const thresholdBanner = document.getElementById('thresholdBanner');
+      const confirmAdvance = document.getElementById('confirmAdvance');
+      const dismissBanner = document.getElementById('dismissBanner');
+
+      function renderRoundTable(tbody, round, scenes, editableNames = false) {
+        tbody.innerHTML = '';
+        scenes.forEach((s) => {
+          const tr = document.createElement('tr');
+          const selectBtn = document.createElement('button');
+          selectBtn.textContent = 'Сделать текущей';
+          selectBtn.className = 'secondary';
+          selectBtn.addEventListener('click', () => {
+            socket.emit('director:set_scene', { round, scene: s.number });
+          });
+          let nameCellContent = s.name;
+          if (editableNames) {
+            nameCellContent = `<input data-scene="${s.number}" value="${s.name}" style="width:100%;background:#0f1117;border:1px solid #2a2a35;color:#e5e7eb;padding:6px 8px;border-radius:8px;" />`;
+          }
+          tr.innerHTML = `<td>${s.number}</td><td>${nameCellContent}</td><td>${s.likes}</td>`;
+          const td = document.createElement('td');
+          td.appendChild(selectBtn);
+          tr.appendChild(td);
+          tbody.appendChild(tr);
+        });
+
+        // Attach edit listeners if editable
+        if (editableNames) {
+          tbody.querySelectorAll('input[data-scene]').forEach((input) => {
+            input.addEventListener('change', (e) => {
+              const sceneNum = Number(e.target.getAttribute('data-scene'));
+              const name = e.target.value;
+              socket.emit('director:update_scene_name', { scene: sceneNum, name });
+            });
+          });
+        }
+      }
+
+      function applyDirectorState(payload) {
+        const { round, current, round1, round2, round3, finalR } = payload;
+        currentRound.textContent = `Раунд: ${round}`;
+        currentScene.textContent = `Текущая: Сцена ${current.sceneNumber} — ${current.sceneName}`;
+        currentLikes.textContent = `Лайки: ${current.likes}`;
+        renderRoundTable(round1Table, 1, round1, true);
+        renderRoundTable(round2Table, 2, round2);
+        renderRoundTable(round3Table, 3, round3);
+        renderRoundTable(finalTable, 4, finalR);
+      }
+
+      // Initial fetch
+      socket.emit('director:get_state');
+      fetch('/api/active').then(r=>r.json()).then(s=>{ viewerCount.textContent = `Онлайн зрителей: ${s.active}`; });
+
+      // Live updates from general events
+      socket.on('scene:updated', ({ round, sceneNumber, sceneName, likes }) => {
+        currentRound.textContent = `Раунд: ${round}`;
+        currentScene.textContent = `Текущая: Сцена ${sceneNumber} — ${sceneName}`;
+        currentLikes.textContent = `Лайки: ${likes}`;
+        // Refresh state tables
+        socket.emit('director:get_state');
+      });
+      socket.on('likes:updated', () => {
+        // Refresh likes in tables and header
+        socket.emit('director:get_state');
+      });
+
+      // Director-specific updates
+      socket.on('director:state', (payload) => applyDirectorState(payload));
+      socket.on('director:round2_ready', ({ round2 }) => {
+        renderRoundTable(round2Table, 2, round2);
+      });
+      socket.on('director:round3_ready', ({ round3 }) => {
+        renderRoundTable(round3Table, 3, round3);
+      });
+      socket.on('director:final_ready', ({ finalR }) => {
+        renderRoundTable(finalTable, 4, finalR);
+      });
+
+      // Vote progress and threshold
+      socket.on('vote:progress', ({ percent, count, total }) => {
+        voteProgress.textContent = `Голоса за следующую: ${percent}% (${count}/${total})`;
+      });
+      socket.on('vote:threshold', ({ percent }) => {
+        voteProgress.textContent = `Порог достигнут: ${percent}%`;
+        thresholdBanner.classList.add('show');
+      });
+
+      // Live active viewer count
+      socket.on('viewer:active_count', ({ count }) => {
+        viewerCount.textContent = `Онлайн зрителей: ${count}`;
+      });
+
+      // Controls
+      resetAllBtn.addEventListener('click', () => socket.emit('director:reset_all'));
+      advanceSceneBtn.addEventListener('click', () => socket.emit('director:advance_scene'));
+      computeRound2Btn.addEventListener('click', () => {
+        socket.emit('director:compute_round2');
+        // After computing, switch to round 2
+        setTimeout(() => socket.emit('director:set_round', 2), 50);
+      });
+      computeRound3Btn.addEventListener('click', () => {
+        socket.emit('director:compute_round3');
+        // After computing, switch to round 3
+        setTimeout(() => socket.emit('director:set_round', 3), 50);
+      });
+      computeFinalBtn.addEventListener('click', () => {
+        socket.emit('director:compute_final');
+        // After computing, switch to final (round 4)
+        setTimeout(() => socket.emit('director:set_round', 4), 50);
+      });
+      confirmAdvance.addEventListener('click', () => {
+        socket.emit('director:advance_scene');
+        thresholdBanner.classList.remove('show');
+      });
+      dismissBanner.addEventListener('click', () => thresholdBanner.classList.remove('show'));
+    </script>
+  </body>
+  </html>
+
+

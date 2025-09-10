@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Добро пожаловать • Игра в телевизор</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+    <style>
+      body { font-family: 'Inter', system-ui, Arial, sans-serif; margin: 0; background: #0b0b10; color: #fff; }
+      .container { max-width: 860px; margin: 0 auto; padding: 48px 24px; }
+      .hero { text-align: center; padding: 48px 24px; background: radial-gradient(1000px 500px at 50% -20%, #1b2440 0%, rgba(27,36,64,0) 60%); border: 1px solid #2a2a35; border-radius: 16px; }
+      .title { font-size: 40px; font-weight: 700; margin: 0 0 12px; }
+      .subtitle { color: #9aa0a6; margin: 0 0 24px; font-size: 18px; }
+      .cta { background: #2d6cdf; color: #fff; border: none; padding: 18px 28px; border-radius: 14px; cursor: pointer; font-size: 20px; text-decoration: none; display: inline-block; }
+      .cta:active { transform: scale(0.98); }
+      .director-fab { position: fixed; left: 16px; bottom: 16px; background: #2a2f3a; color: #e5e7eb; padding: 10px 14px; border-radius: 999px; font-size: 14px; text-decoration: none; border: 1px solid #3a3f4a; }
+      .director-fab:hover { background: #323846; }
+      @media (max-width: 520px) { .title { font-size: 30px; } .subtitle { font-size: 16px; } .cta { width: 100%; } }
+    </style>
+    <script src="/socket.io/socket.io.js"></script>
+  </head>
+  <body>
+    <div class="container">
+      <div class="hero">
+        <h1 class="title">Добро пожаловать в «Игру в телевизор»</h1>
+        <p class="subtitle">Нажмите кнопку ниже, чтобы присоединиться как зритель и участвовать в интерактивном спектакле</p>
+        <a class="cta" href="/viewer.html">Стать зрителем</a>
+      </div>
+    </div>
+    <a class="director-fab" href="/director.html" title="Пульт режиссёра">Пульт</a>
+  </body>
+  </html>
+
+
